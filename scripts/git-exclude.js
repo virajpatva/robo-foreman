@@ -22,8 +22,24 @@ export const OSS_EXTRA_EXCLUDE_PATTERNS = [
   ".cursor/rules/foreman-*.mdc",
   ".cursor/rules/no-slop.mdc",
   ".cursor/hooks/foreman-*",
+  ".cursor/hooks.json",
   "docs/PLANS/issue-*.md",
+  "docs/PLANS/",
 ];
+
+/**
+ * Paths `/robo-foreman-contribute` may write into a foreign repo.
+ * Everything else from a full build plan is skipped in OSS mode.
+ * @param {string} relPath
+ */
+export function isOssSafeBuildPath(relPath) {
+  const p = relPath.replace(/\\/g, "/").replace(/^\.\//, "");
+  if (p.startsWith(".cursor/rules/foreman-") && p.endsWith(".mdc")) return true;
+  if (p === ".cursor/rules/no-slop.mdc") return true;
+  if (p.startsWith(".cursor/hooks/foreman-")) return true;
+  if (p === ".cursor/hooks.json") return true;
+  return false;
+}
 
 /**
  * @param {string} repoRoot

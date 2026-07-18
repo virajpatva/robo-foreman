@@ -1,12 +1,18 @@
 /**
- * Apply a build plan after user confirmation (used by /build skill).
+ * Apply a build plan after user confirmation (used by /robo-foreman-build skill).
+ * With `oss: true` (contribute onboard), only writes exclude-listed `.cursor` files
+ * and never deletes or undoes prior `/robo-foreman-build` artifacts.
  */
 
 import fs from "node:fs/promises";
 import path from "node:path";
-import { createBackup, DEFAULT_BACKUP_PATHS } from "./backup.js";
+import {
+  createBackup,
+  DEFAULT_BACKUP_PATHS,
+  recordBackupCreatedPaths,
+} from "./backup.js";
 import { mergeMcpConfig, mergeHooksConfig } from "./merge.js";
-import { ensureGitExclude } from "./git-exclude.js";
+import { ensureGitExclude, isOssSafeBuildPath } from "./git-exclude.js";
 import { planBuild } from "./build-plan.js";
 
 /**
@@ -15,15 +21,30 @@ import { planBuild } from "./build-plan.js";
  */
 export async function applyBuild(repoRoot, opts = {}) {
   const plan = await planBuild(repoRoot);
-  const selected = opts.selectedPaths
+  let selected = opts.selectedPaths
     ? plan.files.filter((f) => opts.selectedPaths.includes(f.path))
     : plan.files;
 
-  if (opts.dryRun) {
-    return { dryRun: true, plan, selected };
+  // Contribute / OSS: only local .cursor rules + hooks (never AGENTS.md / mcp / cursorignore)
+  if (opts.oss && !opts.selectedPaths) {
+    selected = plan.files.filter((f) => isOssSafeBuildPath(f.path));
   }
 
-  const backup = await createBackup(repoRoot, DEFAULT_BACKUP_PATHS, { label: "pre-build" });
+  if (opts.dryRun) {
+    return { dryRun: true, plan, selected, oss: Boolean(opts.oss) };
+  }
+
+  // OSS: backup only files we are about to write — never whole dirs like
+  // `.cursor/rules` that would let restore wipe prior /build siblings.
+  const backupPaths = opts.oss
+    ? selected
+        .filter((f) => f.action !== "delete-after-migrate")
+        .map((f) => f.path)
+    : DEFAULT_BACKUP_PATHS;
+
+  const backup = await createBackup(repoRoot, backupPaths, {
+    label: opts.oss ? "pre-contribute" : "pre-build",
+  });
   await ensureGitExclude(repoRoot, { extraOss: Boolean(opts.oss) });
 
   const written = [];
@@ -65,10 +86,10 @@ export async function applyBuild(repoRoot, opts = {}) {
     }
   }
 
-  // Delete legacy .cursorrules only if migrated file was selected
+  // Delete legacy .cursorrules only if migrated file was selected (never in OSS mode)
   const migrated = selected.some((f) => f.path.includes("migrated-cursorrules"));
   const deleteLegacy = selected.some((f) => f.action === "delete-after-migrate");
-  if (migrated && deleteLegacy) {
+  if (migrated && deleteLegacy && !opts.oss) {
     try {
       await fs.unlink(path.join(repoRoot, ".cursorrules"));
       written.push(".cursorrules (deleted after migrate)");
@@ -77,5 +98,11 @@ export async function applyBuild(repoRoot, opts = {}) {
     }
   }
 
-  return { backup, written, plan, selected };
+  // Record created paths so restore cannot wipe unrelated prior-build files
+  const createdPaths = written
+    .map((p) => p.replace(/ \(deleted after migrate\)$/, ""))
+    .filter((p) => p && !p.includes("(deleted"));
+  await recordBackupCreatedPaths(backup.dir, createdPaths);
+
+  return { backup, written, plan, selected, preservedPriorBuild: Boolean(opts.oss) };
 }

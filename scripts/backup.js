@@ -51,6 +51,8 @@ export async function createBackup(repoRoot, relativePaths, opts = {}) {
         backupId,
         createdAt: new Date().toISOString(),
         paths: manifest,
+        /** Filled by applyBuild after writes — restore only deletes these */
+        createdPaths: [],
       },
       null,
       2,
@@ -59,6 +61,20 @@ export async function createBackup(repoRoot, relativePaths, opts = {}) {
   );
 
   return { backupId, dir, saved, missing };
+}
+
+/**
+ * Record which paths an apply actually created/wrote after this backup.
+ * Restore uses this so undo cannot wipe unrelated prior-build files.
+ * @param {string} backupDir
+ * @param {string[]} createdPaths
+ */
+export async function recordBackupCreatedPaths(backupDir, createdPaths) {
+  const manifestFile = path.join(backupDir, "manifest.json");
+  const manifest = JSON.parse(await fs.readFile(manifestFile, "utf8"));
+  manifest.createdPaths = [...new Set(createdPaths.filter(Boolean))];
+  await fs.writeFile(manifestFile, `${JSON.stringify(manifest, null, 2)}\n`, "utf8");
+  return manifest;
 }
 
 /**
@@ -81,7 +97,10 @@ export async function listBackups(repoRoot) {
 
 /**
  * Restore files from a backup id (default: latest).
- * Only restores paths that existed in the backup (skips "missing").
+ * Restores paths that existed in the backup.
+ * For paths that were missing at backup time, only deletes them if they were
+ * recorded in `createdPaths` (written by the apply that followed this backup).
+ * This prevents contribute undo / old backups from wiping `/robo-foreman-build` files.
  * @param {string} repoRoot
  * @param {{ backupId?: string }} [opts]
  */
@@ -96,12 +115,22 @@ export async function restoreBackup(repoRoot, opts = {}) {
   const dir = path.join(backupRoot(repoRoot), backupId);
   const manifestText = await fs.readFile(path.join(dir, "manifest.json"), "utf8");
   const manifest = JSON.parse(manifestText);
+  const createdPaths = new Set(manifest.createdPaths || []);
   const restored = [];
   const skipped = [];
 
   for (const entry of manifest.paths || []) {
     if (entry.kind === "missing") {
-      // File did not exist pre-write — remove if Foreman created it
+      // Only remove if this apply recorded creating that path (or a child of it)
+      const shouldRemove =
+        createdPaths.has(entry.path) ||
+        [...createdPaths].some(
+          (p) => p === entry.path || p.startsWith(`${entry.path.replace(/\/$/, "")}/`),
+        );
+      if (!shouldRemove) {
+        skipped.push({ path: entry.path, action: "preserved-not-created-by-apply" });
+        continue;
+      }
       const target = path.join(repoRoot, entry.path);
       try {
         await fs.rm(target, { recursive: true, force: true });
@@ -114,6 +143,29 @@ export async function restoreBackup(repoRoot, opts = {}) {
     const src = path.join(dir, entry.path);
     const dest = path.join(repoRoot, entry.path);
     if (entry.kind === "dir") {
+      // Prefer file-level restore when createdPaths lists specific files under this dir —
+      // avoid wiping sibling files from a later /build.
+      const childCreated = [...createdPaths].filter(
+        (p) => p.startsWith(`${entry.path.replace(/\/$/, "")}/`),
+      );
+      if (childCreated.length > 0 && createdPaths.size > 0) {
+        // Only restore/replace files this apply touched; leave siblings alone
+        for (const rel of childCreated) {
+          const childSrc = path.join(dir, rel);
+          const childDest = path.join(repoRoot, rel);
+          try {
+            await fs.access(childSrc);
+            await fs.mkdir(path.dirname(childDest), { recursive: true });
+            await fs.copyFile(childSrc, childDest);
+            restored.push(rel);
+          } catch {
+            // Was created after backup (not in snapshot) — remove it
+            await fs.rm(childDest, { recursive: true, force: true }).catch(() => {});
+            skipped.push({ path: rel, action: "removed-created" });
+          }
+        }
+        continue;
+      }
       await fs.rm(dest, { recursive: true, force: true });
       await copyDir(src, dest);
     } else {
@@ -138,7 +190,7 @@ async function copyDir(src, dest) {
 }
 
 /**
- * Default paths /build snapshots before mutating.
+ * Default paths /robo-foreman-build snapshots before mutating.
  */
 export const DEFAULT_BACKUP_PATHS = [
   ".cursorrules",

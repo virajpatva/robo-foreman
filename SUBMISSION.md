@@ -28,7 +28,7 @@
 npm test
 node scripts/cli.js scan --repo tests/fixtures/nextjs-legacy --no-write | head
 npm run install:cursor
-# Reload Cursor → confirm /scan /build /contribute
+# Reload Cursor → confirm /robo-foreman-scan /robo-foreman-build /robo-foreman-contribute
 # (Do not symlink into ~/.cursor/plugins/local — Cursor rejects external symlink targets.)
 ```
 

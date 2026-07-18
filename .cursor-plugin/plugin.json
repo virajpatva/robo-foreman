@@ -11,9 +11,9 @@
   "keywords": [
     "agentic",
     "oss",
-    "scan",
-    "build",
-    "contribute",
+    "robo-foreman-scan",
+    "robo-foreman-build",
+    "robo-foreman-contribute",
     "cursor-plugin",
     "foreman"
   ],

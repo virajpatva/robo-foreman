@@ -63,6 +63,11 @@ const FRAMEWORK_CONFIGS = [
   { file: "prisma/schema.prisma", id: "prisma" },
   { file: "drizzle.config.ts", id: "drizzle" },
   { file: "manage.py", id: "django" },
+  { file: "serverless.yml", id: "serverless" },
+  { file: "serverless.yaml", id: "serverless" },
+  { file: "template.yaml", id: "sam" },
+  { file: "samconfig.toml", id: "sam" },
+  { file: "cdk.json", id: "cdk" },
 ];
 
 /**
@@ -120,6 +125,8 @@ export async function detectStack(repoRoot) {
     signals.packageJsonParseError = true;
   }
 
+  /** @type {string[]} */
+  let pythonScripts = [];
   if (await FILE_EXISTS(repoRoot, "pyproject.toml")) {
     manifests.push("pyproject.toml");
     languages.add("python");
@@ -127,15 +134,45 @@ export async function detectStack(repoRoot) {
     if (py?.includes("fastapi")) frameworks.add("fastapi");
     if (py?.includes("django")) frameworks.add("django");
     if (py?.includes("flask")) frameworks.add("flask");
+    if (py?.includes("boto3") || py?.includes("aws-lambda")) frameworks.add("aws");
     if (py?.includes("[tool.poetry]")) packageManagers.add("poetry");
     if (py?.includes("[tool.uv]") || (await FILE_EXISTS(repoRoot, "uv.lock"))) {
       packageManagers.add("uv");
+    }
+    if (py?.includes("[tool.pytest") || py?.includes("pytest")) {
+      pythonScripts.push("test");
+      signals.pytest = true;
+    }
+    if (py?.includes("[tool.ruff") || py?.includes("ruff")) {
+      pythonScripts.push("lint");
+      signals.ruff = true;
     }
   }
   if (await FILE_EXISTS(repoRoot, "requirements.txt")) {
     manifests.push("requirements.txt");
     languages.add("python");
     packageManagers.add("pip");
+  }
+  // Infer python test/lint when conventional dirs/tools exist even without pyproject markers
+  if (languages.has("python")) {
+    const hasTestDir =
+      (await FILE_EXISTS(repoRoot, "tests")) ||
+      (await FILE_EXISTS(repoRoot, "test")) ||
+      (await FILE_EXISTS(repoRoot, "src/tests"));
+    if (hasTestDir && !pythonScripts.includes("test")) {
+      pythonScripts.push("test");
+      signals.pytest = true;
+    }
+    if (
+      (await FILE_EXISTS(repoRoot, "ruff.toml")) ||
+      (await FILE_EXISTS(repoRoot, ".ruff.toml")) ||
+      (await FILE_EXISTS(repoRoot, ".pre-commit-config.yaml"))
+    ) {
+      if (!pythonScripts.includes("lint")) {
+        pythonScripts.push("lint");
+        signals.ruff = true;
+      }
+    }
   }
   if (await FILE_EXISTS(repoRoot, "go.mod")) {
     manifests.push("go.mod");
@@ -183,7 +220,7 @@ export async function detectStack(repoRoot) {
   const scripts =
     pkg && !pkg.__parseError && pkg.scripts && typeof pkg.scripts === "object"
       ? Object.keys(pkg.scripts)
-      : [];
+      : [...new Set(pythonScripts)];
 
   return {
     languages: [...languages].sort(),
@@ -268,4 +305,36 @@ export function pickTemplateId(stack) {
     return "node-express";
   }
   return "generic";
+}
+
+/**
+ * Human-readable stack label for reports (avoids "generic" when we know the language).
+ * @param {StackDetection} stack
+ * @param {string} [templateId]
+ */
+export function describeStackMatch(stack, templateId = pickTemplateId(stack)) {
+  const fw = stack.frameworks || [];
+  if (fw.includes("serverless") || fw.includes("sam") || fw.includes("cdk")) {
+    const cloud = fw.filter((f) => ["serverless", "sam", "cdk", "aws"].includes(f));
+    return {
+      matched: true,
+      summary: `${templateId} · ${cloud.join("+") || "cloud"}`,
+      useGenericWarning: false,
+    };
+  }
+  if (fw.some((f) => ["nextjs", "vite", "fastapi", "django", "express", "flask"].includes(f))) {
+    return { matched: true, summary: templateId, useGenericWarning: false };
+  }
+  if (stack.languages.includes("python") || stack.languages.includes("javascript") || stack.languages.includes("typescript")) {
+    return {
+      matched: true,
+      summary: templateId,
+      useGenericWarning: false,
+    };
+  }
+  return {
+    matched: false,
+    summary: "generic",
+    useGenericWarning: true,
+  };
 }

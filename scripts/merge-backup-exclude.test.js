@@ -8,11 +8,18 @@ import {
   mergeHooksConfig,
   migrateCursorrulesToMdc,
 } from "./merge.js";
-import { createBackup, listBackups, restoreBackup, DEFAULT_BACKUP_PATHS } from "./backup.js";
+import {
+  createBackup,
+  listBackups,
+  restoreBackup,
+  recordBackupCreatedPaths,
+  DEFAULT_BACKUP_PATHS,
+} from "./backup.js";
 import {
   ensureGitExclude,
   isPollutionPath,
   findPollutionInStaged,
+  isOssSafeBuildPath,
   FOREMAN_EXCLUDE_MARKER_START,
   excludeFilePath,
 } from "./git-exclude.js";
@@ -121,6 +128,22 @@ describe("backup / undo", () => {
     await expect(restoreBackup(empty)).rejects.toMatchObject({ code: "FOREMAN_NO_BACKUP" });
     await fs.rm(empty, { recursive: true, force: true });
   });
+
+  it("restore does not wipe prior-build files not created by that apply", async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "foreman-preserve-"));
+    const snap = await createBackup(root, ["AGENTS.md", ".cursorignore"], {
+      label: "pre-contribute",
+    });
+    await fs.writeFile(path.join(root, "AGENTS.md"), "# from build\n", "utf8");
+    await fs.writeFile(path.join(root, ".cursorignore"), "node_modules/\n", "utf8");
+    await recordBackupCreatedPaths(snap.dir, [".cursor/rules/no-slop.mdc"]);
+
+    const result = await restoreBackup(root, { backupId: snap.backupId });
+    expect(result.skipped.some((s) => s.action === "preserved-not-created-by-apply")).toBe(true);
+    expect(await fs.readFile(path.join(root, "AGENTS.md"), "utf8")).toBe("# from build\n");
+    expect(await fs.readFile(path.join(root, ".cursorignore"), "utf8")).toBe("node_modules/\n");
+    await fs.rm(root, { recursive: true, force: true });
+  });
 });
 
 describe("git exclude / pollution", () => {
@@ -150,7 +173,16 @@ describe("git exclude / pollution", () => {
     expect(again.action).toBe("updated");
     const text = await fs.readFile(excludeFilePath(tmp), "utf8");
     expect(text).toContain("docs/PLANS/issue-*.md");
+    expect(text).toContain(".cursor/hooks.json");
     expect(text.split(FOREMAN_EXCLUDE_MARKER_START).length - 1).toBe(1);
+  });
+
+  it("classifies oss-safe build paths", () => {
+    expect(isOssSafeBuildPath(".cursor/rules/foreman-generic.mdc")).toBe(true);
+    expect(isOssSafeBuildPath(".cursor/rules/no-slop.mdc")).toBe(true);
+    expect(isOssSafeBuildPath(".cursor/hooks.json")).toBe(true);
+    expect(isOssSafeBuildPath("AGENTS.md")).toBe(false);
+    expect(isOssSafeBuildPath(".cursor/mcp.json")).toBe(false);
   });
 
   it("detects pollution paths in staged file lists", () => {

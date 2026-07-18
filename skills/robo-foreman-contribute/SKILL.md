@@ -1,10 +1,10 @@
 ---
-name: contribute
-description: Full OSS contribution wizard in one command — onboard, pick issue, solve, ship draft PR/MR with no-pollution guards.
+name: robo-foreman-contribute
+description: Full OSS contribution wizard in one command — onboard (local .cursor setup), pick issue, solve, ship draft PR/MR with no-pollution guards.
 disable-model-invocation: true
 ---
 
-# Robo Foreman — `/contribute` (OSS crew)
+# Robo Foreman — `/robo-foreman-contribute` (OSS crew)
 
 One wizard. Four phases. Enter wherever you already are. 🏗️
 
@@ -13,6 +13,7 @@ One wizard. Four phases. Enter wherever you already are. 🏗️
 ```bash
 node ${CURSOR_PLUGIN_ROOT}/scripts/cli.js preferences questionnaire --repo <repo>
 node ${CURSOR_PLUGIN_ROOT}/scripts/cli.js exclude --repo <repo> --oss
+node ${CURSOR_PLUGIN_ROOT}/scripts/cli.js build-apply --repo <repo> --oss
 node ${CURSOR_PLUGIN_ROOT}/scripts/cli.js scan --repo <repo> --json
 ```
 
@@ -40,7 +41,18 @@ Issue helpers live in `scripts/issues.js` (`listGoodFirstIssues`, `rankIssues`, 
    - Match their style exactly
    - Minimal diffs
    - Follow their commit conventions
-7. Run `exclude --oss` so Foreman files never enter the diff via `.git/info/exclude`.
+7. Create local Cursor workspace (required):
+   ```bash
+   node ${CURSOR_PLUGIN_ROOT}/scripts/cli.js build-apply --repo <repo> --oss
+   ```
+   This writes `.cursor/rules/` (foreman + no-slop) and `.cursor/hooks/` (pollution/secret guards + `hooks.json`), then updates `.git/info/exclude` so those files never enter the PR. Do **not** skip this step even if the repo already has some Cursor config — OSS mode merges hooks and only writes exclude-listed paths.
+8. Run `exclude --oss` if build-apply was skipped for any reason (prefer step 7).
+
+**Critical — do not wipe a prior `/robo-foreman-build`:**
+- OSS `build-apply` only **adds/updates** contribute-safe `.cursor` files.
+- **Never** delete, restore-over, or "clean up" existing `AGENTS.md`, `.cursorignore`, `.cursor/mcp.json`, `docs/PLANS/`, or other build artifacts.
+- **Never** run `backup restore` during onboard unless the user explicitly asks to undo **contribute** onboard only.
+- If build files already exist, leave them; only ensure OSS hooks/rules + exclude are present.
 
 ## Phase 2 — Pick an issue
 
@@ -67,7 +79,7 @@ Pre-flight:
 
 1. Tests + lint pass
 2. Diff only touches issue-related files
-3. **NO foreman-generated paths staged** (`.foreman/**`, etc.) — use `findPollutionInStaged`
+3. **NO foreman-generated paths staged** (`.foreman/**`, `.cursor/rules/foreman-*`, `no-slop.mdc`, foreman hooks, `docs/PLANS/issue-*`) — use `findPollutionInStaged` with OSS patterns (`DEFAULT_EXCLUDE_PATTERNS` + `OSS_EXTRA_EXCLUDE_PATTERNS`)
 4. Pollution guard hook + `.git/info/exclude` already applied
 
 Then:
@@ -83,3 +95,5 @@ Then:
 - Draft PRs/MRs by default
 - Tone follows vibe prefs
 - Suggest **`security-checker`** if touching auth/API routes
+- Local `.cursor` setup is for the agent only — never part of the contribution diff
+- Prior `/robo-foreman-build` files are sacred during contribute — add OSS guards, never remove them

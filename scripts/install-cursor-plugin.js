@@ -150,7 +150,7 @@ Installed ${PLUGIN_NAME} to:
 Next:
   1. In Cursor: Command Palette → "Developer: Reload Window"
   2. Confirm Robo Foreman under Customize → Plugins
-  3. Confirm /scan, /build, /contribute in the Agent / menu
+  3. Confirm /robo-foreman-scan, /robo-foreman-build, /robo-foreman-contribute in the Agent / menu
 
 Note: Cursor rejects symlinks that point outside ~/.cursor/plugins/local.
 Re-run \`npm run install:cursor\` after editing this checkout so the copy stays in sync.

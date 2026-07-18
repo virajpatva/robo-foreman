@@ -1,5 +1,5 @@
 /**
- * Plan files /build would write — agents confirm before applying.
+ * Plan files /robo-foreman-build would write — agents confirm before applying.
  */
 
 import fs from "node:fs/promises";
@@ -97,26 +97,35 @@ export function suggestMcps(stack, prefs) {
 
 function pickCommands(stack, pm) {
   const scripts = new Set(stack.scripts || []);
+  const isPython = stack.languages.includes("python");
+  const pyRunner = pm === "uv" ? "uv run " : pm === "poetry" ? "poetry run " : "";
+
   const test =
-    scripts.has("test")
+    scripts.has("test") && !isPython
       ? `${pm} test`
-      : scripts.has("test:unit")
+      : scripts.has("test:unit") && !isPython
         ? `${pm} run test:unit`
-        : stack.languages.includes("python")
-          ? "pytest"
-          : "echo 'no test script'";
+        : isPython
+          ? `${pyRunner}pytest`
+          : scripts.has("test")
+            ? `${pm} test`
+            : "echo 'no test script'";
   const lint =
-    scripts.has("lint")
+    scripts.has("lint") && !isPython
       ? `${pm} run lint`
-      : stack.languages.includes("python")
-        ? "ruff check . || true"
-        : "echo 'no lint script'";
+      : isPython
+        ? `${pyRunner}ruff check . || true`
+        : scripts.has("lint")
+          ? `${pm} run lint`
+          : "echo 'no lint script'";
   const dev =
     scripts.has("dev")
       ? `${pm} run dev`
       : scripts.has("start")
         ? `${pm} start`
-        : "echo 'no dev script'";
+        : stack.frameworks.includes("serverless")
+          ? "echo 'serverless — use project deploy/test commands'"
+          : "echo 'no dev script'";
   return { test, lint, dev };
 }
 
