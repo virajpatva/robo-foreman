@@ -1,5 +1,5 @@
 /**
- * Thin wrappers around gh / glab (and REST fallbacks) for /contribute.
+ * Thin wrappers around gh / glab (and REST fallbacks) for /robo-foreman-contribute.
  */
 
 import { execFile } from "node:child_process";

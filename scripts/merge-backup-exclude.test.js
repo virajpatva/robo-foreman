@@ -13,6 +13,7 @@ import {
   ensureGitExclude,
   isPollutionPath,
   findPollutionInStaged,
+  isOssSafeBuildPath,
   FOREMAN_EXCLUDE_MARKER_START,
   excludeFilePath,
 } from "./git-exclude.js";
@@ -150,7 +151,16 @@ describe("git exclude / pollution", () => {
     expect(again.action).toBe("updated");
     const text = await fs.readFile(excludeFilePath(tmp), "utf8");
     expect(text).toContain("docs/PLANS/issue-*.md");
+    expect(text).toContain(".cursor/hooks.json");
     expect(text.split(FOREMAN_EXCLUDE_MARKER_START).length - 1).toBe(1);
+  });
+
+  it("classifies oss-safe build paths", () => {
+    expect(isOssSafeBuildPath(".cursor/rules/foreman-generic.mdc")).toBe(true);
+    expect(isOssSafeBuildPath(".cursor/rules/no-slop.mdc")).toBe(true);
+    expect(isOssSafeBuildPath(".cursor/hooks.json")).toBe(true);
+    expect(isOssSafeBuildPath("AGENTS.md")).toBe(false);
+    expect(isOssSafeBuildPath(".cursor/mcp.json")).toBe(false);
   });
 
   it("detects pollution paths in staged file lists", () => {

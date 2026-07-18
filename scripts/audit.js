@@ -77,7 +77,7 @@ export async function auditCursorSetup(repoRoot) {
     findings.push({
       status: "warn",
       area: "Legacy rules",
-      message: "`.cursorrules` found — migrate to `.cursor/rules/*.mdc` with `/build` (content preserved)",
+      message: "`.cursorrules` found — migrate to `.cursor/rules/*.mdc` with `/robo-foreman-build` (content preserved)",
       fixId: "migrate-cursorrules",
       impact: 90,
     });
@@ -157,7 +157,7 @@ export async function auditCursorSetup(repoRoot) {
     findings.push({
       status: "missing",
       area: "MCP",
-      message: "No MCP config (`.cursor/mcp.json`) — stack-aware servers can be suggested by `/build`",
+      message: "No MCP config (`.cursor/mcp.json`) — stack-aware servers can be suggested by `/robo-foreman-build`",
       fixId: "add-mcp",
       impact: 60,
     });
@@ -370,7 +370,7 @@ export function stackFindings(stack, prefs = {}) {
     findings.push({
       status: "warn",
       area: "Frameworks",
-      message: "Language detected but no framework config matched — `/build` will use generic templates",
+      message: "Language detected but no framework config matched — `/robo-foreman-build` will use generic templates",
       fixId: "generic-template",
       impact: 25,
     });
@@ -398,7 +398,7 @@ export function stackFindings(stack, prefs = {}) {
     findings.push({
       status: "missing",
       area: "Package manager",
-      message: "Node project without lockfile — add one or set preference before `/build`",
+      message: "Node project without lockfile — add one or set preference before `/robo-foreman-build`",
       fixId: "pin-package-manager",
       impact: 60,
     });

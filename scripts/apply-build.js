@@ -1,12 +1,13 @@
 /**
- * Apply a build plan after user confirmation (used by /build skill).
+ * Apply a build plan after user confirmation (used by /robo-foreman-build skill).
+ * With `oss: true` (contribute onboard), only writes exclude-listed `.cursor` files.
  */
 
 import fs from "node:fs/promises";
 import path from "node:path";
 import { createBackup, DEFAULT_BACKUP_PATHS } from "./backup.js";
 import { mergeMcpConfig, mergeHooksConfig } from "./merge.js";
-import { ensureGitExclude } from "./git-exclude.js";
+import { ensureGitExclude, isOssSafeBuildPath } from "./git-exclude.js";
 import { planBuild } from "./build-plan.js";
 
 /**
@@ -15,15 +16,22 @@ import { planBuild } from "./build-plan.js";
  */
 export async function applyBuild(repoRoot, opts = {}) {
   const plan = await planBuild(repoRoot);
-  const selected = opts.selectedPaths
+  let selected = opts.selectedPaths
     ? plan.files.filter((f) => opts.selectedPaths.includes(f.path))
     : plan.files;
 
-  if (opts.dryRun) {
-    return { dryRun: true, plan, selected };
+  // Contribute / OSS: only local .cursor rules + hooks (never AGENTS.md / mcp / cursorignore)
+  if (opts.oss && !opts.selectedPaths) {
+    selected = plan.files.filter((f) => isOssSafeBuildPath(f.path));
   }
 
-  const backup = await createBackup(repoRoot, DEFAULT_BACKUP_PATHS, { label: "pre-build" });
+  if (opts.dryRun) {
+    return { dryRun: true, plan, selected, oss: Boolean(opts.oss) };
+  }
+
+  const backup = await createBackup(repoRoot, DEFAULT_BACKUP_PATHS, {
+    label: opts.oss ? "pre-contribute" : "pre-build",
+  });
   await ensureGitExclude(repoRoot, { extraOss: Boolean(opts.oss) });
 
   const written = [];

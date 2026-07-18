@@ -1,5 +1,5 @@
 /**
- * Plan files /build would write — agents confirm before applying.
+ * Plan files /robo-foreman-build would write — agents confirm before applying.
  */
 
 import fs from "node:fs/promises";

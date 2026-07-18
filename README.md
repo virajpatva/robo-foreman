@@ -6,13 +6,13 @@ Persona: a friendly site foreman directing your agent crew — hard hats, bluepr
 
 ## What you get
 
-Exactly **three** commands:
+Exactly **three** commands (all prefixed with `robo-foreman-`):
 
 | Command | Job |
 |---------|-----|
-| `/scan` | Site survey (read-only) — prefs questionnaire, stack detection, Cursor setup audit, **checklist report** (no letter grades) |
-| `/build` | Install & repair — multi-select fixes, backup, merge (never clobber), undo |
-| `/contribute` | Full OSS wizard — onboard → pick issue → solve → ship **draft** PR/MR |
+| `/robo-foreman-scan` | Site survey (read-only) — prefs questionnaire, stack detection, Cursor setup audit, **checklist report** (no letter grades) |
+| `/robo-foreman-build` | Install & repair — multi-select fixes, backup, merge (never clobber), undo |
+| `/robo-foreman-contribute` | Full OSS wizard — onboard (creates local `.cursor` setup) → pick issue → solve → ship **draft** PR/MR |
 
 ## Install
 
@@ -27,7 +27,7 @@ npm install && npm test
 npm run install:cursor
 ```
 
-Reload Cursor (**Developer: Reload Window**). Confirm `/scan`, `/build`, `/contribute` under Agent `/` menu and Customize → Plugins.
+Reload Cursor (**Developer: Reload Window**). Confirm `/robo-foreman-scan`, `/robo-foreman-build`, `/robo-foreman-contribute` under Agent `/` menu and Customize → Plugins.
 
 After you change this checkout, re-run `npm run install:cursor` so the copy under `~/.cursor/plugins/local/robo-foreman` stays in sync.
 
@@ -37,7 +37,7 @@ When listed: install **Robo Foreman** from the Cursor Marketplace (Customize →
 
 ## Preference system
 
-First `/scan` runs a **context-aware** questionnaire (Cursor **AskQuestion** pickers — not freeform “github / npm / fun” replies):
+First `/robo-foreman-scan` runs a **context-aware** questionnaire (Cursor **AskQuestion** pickers — not freeform “github / npm / fun” replies):
 
 1. VCS — GitHub / GitLab / Bitbucket / other (prompt includes git remote hint when detected)  
 2. Issues — GitHub Issues / Jira / Linear / Trello / none  
@@ -46,7 +46,7 @@ First `/scan` runs a **context-aware** questionnaire (Cursor **AskQuestion** pic
 
 Saved to `.foreman/preferences.json` (local only — git-ignored / exclude-listed). Say **redo** on a later scan to re-run. Prefs drive `gh` vs `glab`, MCP suggestions (Atlassian / Linear / GitLab), and copy tone.
 
-Optional web hints: set `EXA_API_KEY` in your environment before `/scan` to soft-enrich VCS/issue suggestions via [Exa](https://exa.ai). Local lockfile/manifest detection always wins for package manager.
+Optional web hints: set `EXA_API_KEY` in your environment before `/robo-foreman-scan` to soft-enrich VCS/issue suggestions via [Exa](https://exa.ai). Local lockfile/manifest detection always wins for package manager.
 
 ## Architecture
 
