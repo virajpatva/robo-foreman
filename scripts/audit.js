@@ -367,12 +367,19 @@ export function stackFindings(stack, prefs = {}) {
       impact: 0,
     });
   } else if (stack.languages.length) {
+    // Language-specific templates still apply — only warn when truly generic
+    const langTemplate =
+      stack.languages.includes("python") ||
+      stack.languages.includes("javascript") ||
+      stack.languages.includes("typescript");
     findings.push({
-      status: "warn",
+      status: langTemplate ? "ok" : "warn",
       area: "Frameworks",
-      message: "Language detected but no framework config matched — `/robo-foreman-build` will use generic templates",
-      fixId: "generic-template",
-      impact: 25,
+      message: langTemplate
+        ? `No framework config matched — will use the \`${stack.languages.includes("python") ? "python" : "node-express"}\` language template`
+        : "Language detected but no framework config matched — `/robo-foreman-build` will use generic templates",
+      fixId: langTemplate ? undefined : "generic-template",
+      impact: langTemplate ? 0 : 25,
     });
   }
 
@@ -427,14 +434,93 @@ export function stackFindings(stack, prefs = {}) {
 }
 
 /**
- * Top N fixes by impact, excluding already-ok items.
+ * Priority boost/penalty by fixId so scan picks actionable, stack-relevant work.
+ * Higher = more important to pre-select in /robo-foreman-build.
+ */
+const FIX_PRIORITY = {
+  "migrate-cursorrules": 100,
+  "add-rules": 95,
+  "fix-rules": 88,
+  "add-agents-md": 90,
+  "enrich-agents-md": 72,
+  "add-hooks": 82,
+  "add-no-slop": 70,
+  "add-cursorignore": 68,
+  "pin-package-manager": 66,
+  "add-mcp": 50,
+  "fix-mcp": 55,
+  "suggest-security-checker": 40,
+  "add-plans-dir": 30,
+  "refresh-rules": 25,
+  "generic-template": 15,
+};
+
+/**
+ * Map scan fixIds → build-plan paths to pre-check in /robo-foreman-build.
+ */
+export const FIX_ID_TO_PLAN_PATHS = {
+  "migrate-cursorrules": [".cursor/rules/migrated-cursorrules.mdc", ".cursorrules"],
+  "add-rules": [
+    ".cursor/rules/foreman-dependencies.mdc",
+    ".cursor/rules/no-slop.mdc",
+  ],
+  "fix-rules": [
+    ".cursor/rules/foreman-dependencies.mdc",
+    ".cursor/rules/no-slop.mdc",
+  ],
+  "add-agents-md": ["AGENTS.md"],
+  "enrich-agents-md": ["AGENTS.md"],
+  "add-hooks": [
+    ".cursor/hooks.json",
+    ".cursor/hooks/foreman-format.sh",
+    ".cursor/hooks/foreman-secret-guard.sh",
+    ".cursor/hooks/foreman-pollution-guard.sh",
+  ],
+  "add-no-slop": [".cursor/rules/no-slop.mdc"],
+  "add-cursorignore": [".cursorignore"],
+  "add-mcp": [".cursor/mcp.json"],
+  "fix-mcp": [".cursor/mcp.json"],
+  "add-plans-dir": ["docs/PLANS/.gitkeep"],
+};
+
+/**
+ * Top N fixes by adjusted impact, excluding already-ok items.
+ * Prefers durable agent setup (rules, AGENTS.md, hooks) over optional MCP/plans
+ * unless the stack clearly benefits from MCP.
  * @param {Finding[]} findings
  * @param {number} [n]
+ * @param {{ stack?: import("./detect.js").StackDetection, hasMcpSuggestions?: boolean }} [ctx]
  */
-export function topFixes(findings, n = 3) {
+export function topFixes(findings, n = 3, ctx = {}) {
   const seen = new Set();
+  const hasMcpSuggestions = ctx.hasMcpSuggestions !== false;
+  const stack = ctx.stack;
+
   return findings
     .filter((f) => f.status !== "ok" && f.fixId)
+    .map((f) => {
+      let score = FIX_PRIORITY[f.fixId] ?? f.impact ?? 0;
+      // Don't push MCP into top 3 when we have nothing useful to suggest
+      if (f.fixId === "add-mcp" && hasMcpSuggestions === false) score -= 40;
+      // Frontend / DB stacks benefit more from MCP
+      if (
+        f.fixId === "add-mcp" &&
+        stack?.frameworks?.some((x) =>
+          ["react", "nextjs", "vite", "prisma", "drizzle"].includes(x),
+        )
+      ) {
+        score += 15;
+      }
+      // Python / serverless: AGENTS.md + hooks matter more than empty MCP
+      if (
+        (f.fixId === "add-agents-md" || f.fixId === "add-hooks") &&
+        stack?.languages?.includes("python")
+      ) {
+        score += 8;
+      }
+      if (f.fixId === "add-plans-dir") score = Math.min(score, 30);
+      return { ...f, impact: score };
+    })
     .sort((a, b) => (b.impact ?? 0) - (a.impact ?? 0))
     .filter((f) => {
       if (seen.has(f.fixId)) return false;
@@ -442,4 +528,49 @@ export function topFixes(findings, n = 3) {
       return true;
     })
     .slice(0, n);
+}
+
+/**
+ * Expand top fixIds into concrete build-plan paths for multi-select pre-check.
+ * @param {Finding[]} fixes
+ * @param {string[]} [planPaths] — available paths from planBuild().files
+ */
+export function planPathsForFixes(fixes, planPaths = []) {
+  const available = new Set(planPaths);
+  const out = [];
+  const seen = new Set();
+  for (const fix of fixes) {
+    const mapped = FIX_ID_TO_PLAN_PATHS[fix.fixId] || [];
+    for (const p of mapped) {
+      if (seen.has(p)) continue;
+      if (available.size && !available.has(p) && !p.startsWith(".cursor/rules/foreman-")) {
+        // Allow stack-specific foreman-*.mdc via prefix match
+        const stackRule = [...available].find(
+          (a) => a.startsWith(".cursor/rules/foreman-") && a.endsWith(".mdc"),
+        );
+        if (fix.fixId === "add-rules" && stackRule && !seen.has(stackRule)) {
+          seen.add(stackRule);
+          out.push(stackRule);
+        }
+        if (!available.has(p)) continue;
+      }
+      if (available.size === 0 || available.has(p)) {
+        seen.add(p);
+        out.push(p);
+      }
+    }
+    if (fix.fixId === "add-rules" || fix.fixId === "fix-rules") {
+      const stackRule = [...available].find(
+        (a) =>
+          a.startsWith(".cursor/rules/foreman-") &&
+          a.endsWith(".mdc") &&
+          !a.includes("dependencies"),
+      );
+      if (stackRule && !seen.has(stackRule)) {
+        seen.add(stackRule);
+        out.push(stackRule);
+      }
+    }
+  }
+  return out;
 }

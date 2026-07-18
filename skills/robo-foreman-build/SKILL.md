@@ -28,8 +28,9 @@ If the user asks to **undo**, run `backup restore` (latest) and stop.
 ### 1. Load plan
 
 1. Prefer latest `.foreman/report.md` + `build-plan` JSON.
-2. Present a **multi-select** of fixes; pre-check the top 3 from the scan.
+2. Present a **multi-select** of fixes; **pre-check** paths from the scan report’s `recommendedPaths` / top 3 `fixId`s (not a random trio).
 3. Also offer: migrate `.cursorrules`, add hooks, merge MCP suggestions, write AGENTS.md, `.cursorignore`, `docs/PLANS/`.
+4. Skip pre-checking MCP when the plan’s `mcpServers` is empty.
 
 ### 2. Confirm
 

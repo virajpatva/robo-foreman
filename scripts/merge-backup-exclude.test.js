@@ -8,7 +8,13 @@ import {
   mergeHooksConfig,
   migrateCursorrulesToMdc,
 } from "./merge.js";
-import { createBackup, listBackups, restoreBackup, DEFAULT_BACKUP_PATHS } from "./backup.js";
+import {
+  createBackup,
+  listBackups,
+  restoreBackup,
+  recordBackupCreatedPaths,
+  DEFAULT_BACKUP_PATHS,
+} from "./backup.js";
 import {
   ensureGitExclude,
   isPollutionPath,
@@ -121,6 +127,22 @@ describe("backup / undo", () => {
     const empty = await fs.mkdtemp(path.join(process.cwd(), "tests", ".tmp-empty-"));
     await expect(restoreBackup(empty)).rejects.toMatchObject({ code: "FOREMAN_NO_BACKUP" });
     await fs.rm(empty, { recursive: true, force: true });
+  });
+
+  it("restore does not wipe prior-build files not created by that apply", async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "foreman-preserve-"));
+    const snap = await createBackup(root, ["AGENTS.md", ".cursorignore"], {
+      label: "pre-contribute",
+    });
+    await fs.writeFile(path.join(root, "AGENTS.md"), "# from build\n", "utf8");
+    await fs.writeFile(path.join(root, ".cursorignore"), "node_modules/\n", "utf8");
+    await recordBackupCreatedPaths(snap.dir, [".cursor/rules/no-slop.mdc"]);
+
+    const result = await restoreBackup(root, { backupId: snap.backupId });
+    expect(result.skipped.some((s) => s.action === "preserved-not-created-by-apply")).toBe(true);
+    expect(await fs.readFile(path.join(root, "AGENTS.md"), "utf8")).toBe("# from build\n");
+    expect(await fs.readFile(path.join(root, ".cursorignore"), "utf8")).toBe("node_modules/\n");
+    await fs.rm(root, { recursive: true, force: true });
   });
 });
 

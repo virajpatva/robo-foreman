@@ -48,6 +48,12 @@ Issue helpers live in `scripts/issues.js` (`listGoodFirstIssues`, `rankIssues`, 
    This writes `.cursor/rules/` (foreman + no-slop) and `.cursor/hooks/` (pollution/secret guards + `hooks.json`), then updates `.git/info/exclude` so those files never enter the PR. Do **not** skip this step even if the repo already has some Cursor config — OSS mode merges hooks and only writes exclude-listed paths.
 8. Run `exclude --oss` if build-apply was skipped for any reason (prefer step 7).
 
+**Critical — do not wipe a prior `/robo-foreman-build`:**
+- OSS `build-apply` only **adds/updates** contribute-safe `.cursor` files.
+- **Never** delete, restore-over, or "clean up" existing `AGENTS.md`, `.cursorignore`, `.cursor/mcp.json`, `docs/PLANS/`, or other build artifacts.
+- **Never** run `backup restore` during onboard unless the user explicitly asks to undo **contribute** onboard only.
+- If build files already exist, leave them; only ensure OSS hooks/rules + exclude are present.
+
 ## Phase 2 — Pick an issue
 
 1. List issues via preferred platform (`gh` / `glab`; MCP for Jira/Linear; REST + env token fallback).
@@ -90,3 +96,4 @@ Then:
 - Tone follows vibe prefs
 - Suggest **`security-checker`** if touching auth/API routes
 - Local `.cursor` setup is for the agent only — never part of the contribution diff
+- Prior `/robo-foreman-build` files are sacred during contribute — add OSS guards, never remove them
