@@ -8,3 +8,4 @@ coverage/
 .foreman/
 .research-tmp/
 tests/.tmp-*/
+measurement-test/service/

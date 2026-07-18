@@ -1,0 +1,17 @@
+# Measurement targets — add more entries anytime (SSH url + open issue).
+repos:
+  - name: invoice-now
+    url: git@github.com:ashutoshkrris/invoice-now.git
+    issue: 38
+    note: "good first issue — logo upload size validation + client-side image optimization"
+    # https://github.com/ashutoshkrris/invoice-now/issues/38
+  - name: tokenly
+    url: git@github.com:Sri-Akshat5/Tokenly.git
+    issue: 10
+    note: "good first issue — standardize API error responses"
+    # https://github.com/Sri-Akshat5/Tokenly/issues/10
+  - name: rosmarium
+    url: git@github.com:orchestrator-dev/rosmarium.git
+    issue: 12
+    note: "good first issue — Python SDK client (cortex-python)"
+    # https://github.com/orchestrator-dev/rosmarium/issues/12
