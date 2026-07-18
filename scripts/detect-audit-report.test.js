@@ -90,6 +90,18 @@ describe("auditCursorSetup", () => {
       expect(top[i - 1].impact ?? 0).toBeGreaterThanOrEqual(top[i].impact ?? 0);
     }
   });
+
+  it("prefers agents/hooks over empty MCP for python stacks", async () => {
+    const { findings } = await auditCursorSetup(path.join(fixtures, "python-fastapi"));
+    const stack = await detectStack(path.join(fixtures, "python-fastapi"));
+    const all = [...stackFindings(stack), ...findings];
+    const top = topFixes(all, 3, { stack, hasMcpSuggestions: false });
+    const ids = top.map((f) => f.fixId);
+    expect(ids).not.toContain("add-mcp");
+    expect(ids.some((id) => ["add-agents-md", "add-hooks", "add-rules", "add-no-slop"].includes(id))).toBe(
+      true,
+    );
+  });
 });
 
 describe("generateReport", () => {

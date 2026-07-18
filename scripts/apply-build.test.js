@@ -68,6 +68,32 @@ describe("applyBuild", () => {
     expect(exclude).toContain(".cursor/rules/foreman-");
     expect(exclude).toContain(".cursor/hooks.json");
   });
+
+  it("oss contribute after full build preserves AGENTS.md and .cursorignore", async () => {
+    const tmp = await fs.mkdtemp(path.join(os.tmpdir(), "foreman-oss-preserve-"));
+    tmps.push(tmp);
+    await fs.cp(path.join(fixtures, "empty-repo"), tmp, { recursive: true });
+    await fs.mkdir(path.join(tmp, ".git", "info"), { recursive: true });
+    await fs.writeFile(path.join(tmp, "package.json"), JSON.stringify({ name: "demo" }), "utf8");
+    await savePreferences(tmp, {
+      vcs: "github",
+      issues: "github-issues",
+      packageManager: "npm",
+      vibe: "boring",
+    });
+
+    await applyBuild(tmp, { oss: false });
+    await expect(fs.access(path.join(tmp, "AGENTS.md"))).resolves.toBeUndefined();
+    await expect(fs.access(path.join(tmp, ".cursorignore"))).resolves.toBeUndefined();
+    const agentsBefore = await fs.readFile(path.join(tmp, "AGENTS.md"), "utf8");
+
+    const oss = await applyBuild(tmp, { oss: true });
+    expect(oss.preservedPriorBuild).toBe(true);
+    expect(await fs.readFile(path.join(tmp, "AGENTS.md"), "utf8")).toBe(agentsBefore);
+    await expect(fs.access(path.join(tmp, ".cursorignore"))).resolves.toBeUndefined();
+    await expect(fs.access(path.join(tmp, ".cursor", "mcp.json"))).resolves.toBeUndefined();
+    await expect(fs.access(path.join(tmp, ".cursor", "hooks.json"))).resolves.toBeUndefined();
+  });
 });
 
 describe("ship pollution check", () => {

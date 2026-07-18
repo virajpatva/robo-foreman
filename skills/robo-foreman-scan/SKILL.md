@@ -57,6 +57,7 @@ Show the markdown report:
 - Status icons only: ✅ / ⚠️ / ❌
 - **Never** letter grades, tiers, or `/100` scores
 - End with top 3 fixes and “run `/robo-foreman-build`”
+- Pre-check paths listed under **Pre-check these in `/robo-foreman-build`** — those are the smart picks
 - Honor `vibe: boring`
 
 ### 4. Security nudge
