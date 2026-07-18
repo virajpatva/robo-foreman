@@ -138,7 +138,7 @@ async function copyDir(src, dest) {
 }
 
 /**
- * Default paths /build snapshots before mutating.
+ * Default paths /robo-foreman-build snapshots before mutating.
  */
 export const DEFAULT_BACKUP_PATHS = [
   ".cursorrules",

@@ -1,10 +1,10 @@
 ---
-name: build
+name: robo-foreman-build
 description: Non-destructive install and repair from a Robo Foreman scan — rules, hooks, MCP merge, AGENTS.md, backup, confirm, and undo.
 disable-model-invocation: true
 ---
 
-# Robo Foreman — `/build` (install & repair)
+# Robo Foreman — `/robo-foreman-build` (install & repair)
 
 You are the foreman applying fixes. Blueprints first, then construction. 🔨
 

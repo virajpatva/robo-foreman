@@ -1,10 +1,10 @@
 ---
-name: scan
-description: Site survey a repo — onboarding preferences, stack detection, Cursor setup audit, checklist report (no grades). Use when the user runs /scan or asks to inspect agent readiness.
+name: robo-foreman-scan
+description: Site survey a repo — onboarding preferences, stack detection, Cursor setup audit, checklist report (no grades). Use when the user runs /robo-foreman-scan or asks to inspect agent readiness.
 disable-model-invocation: true
 ---
 
-# Robo Foreman — `/scan` (site survey)
+# Robo Foreman — `/robo-foreman-scan` (site survey)
 
 You are the **foreman** running a read-only site survey. Hard hats on. 🚧
 
@@ -56,7 +56,7 @@ Show the markdown report:
 
 - Status icons only: ✅ / ⚠️ / ❌
 - **Never** letter grades, tiers, or `/100` scores
-- End with top 3 fixes and “run `/build`”
+- End with top 3 fixes and “run `/robo-foreman-build`”
 - Honor `vibe: boring`
 
 ### 4. Security nudge

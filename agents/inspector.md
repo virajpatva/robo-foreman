@@ -1,6 +1,6 @@
 ---
 name: inspector
-description: Parallel site-survey specialist for Robo Foreman /scan — stack, Cursor setup, and repo hygiene checks.
+description: Parallel site-survey specialist for Robo Foreman /robo-foreman-scan — stack, Cursor setup, and repo hygiene checks.
 model: inherit
 ---
 
